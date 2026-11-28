@@ -3,7 +3,7 @@
 # Measured on Spy x Family vols 1-2 (Oct 2026): 332 content pages ->
 # 2848 panel candidates -> 336 kept -> 319 after text removal.
 # Raise min_side or lower max_text to trade count for cleanliness; the
-# sensitivity table is in claude/DATASET.md.
+# sensitivity table is in docs/V2_RESULTS.md, Appendix B.
 extends: base.yaml
 
 dataset:
@@ -40,7 +40,7 @@ dataset:
   emit:
     min_side: 512
     max_side: 1024        # centre-crop the long axis past this
-    repeats: 2            # kohya's "<repeats>_<trigger>" folder. Was 10: see TRAINING.md, finding 18
+    repeats: 2            # kohya's "<repeats>_<trigger>" folder. Was 10: see docs/claude.md, finding 18
     holdout: 80           # panels withheld from training, for FID
     base_tags: [monochrome, greyscale, comic, manga style, screentone]
 

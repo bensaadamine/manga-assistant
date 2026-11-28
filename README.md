@@ -4,7 +4,7 @@ An assistant for mangaka. The artist supplies a **character reference** and a **
 pose outline**; the system draws that character in that pose, in that artist's style.
 
 Not a universal model. A **reproducible method for adapting the system to one artist**,
-proven across three visually different series.
+proven on two visually different series (Spy × Family, Bungo Stray Dogs).
 
 **Boundary:** the system draws the body, the artist draws the head — face *and* hair.
 The outline supplies head shape, size and orientation so the artist's drawing lands
@@ -18,7 +18,9 @@ The proof of concept is complete and **passed**: 11 of 15 planned cases
 run, all 11 passed on the first attempt, against a bar of ≥60% within three attempts. Parameters tuned once on character 1 transferred to
 characters 2 and 3 untouched.
 
-Phase 2 is per-artist LoRA training, which is what this repository is scaffolded for.
+Phase 2 — per-artist LoRA — is done for two series: style_gap −15% on both
+(Spy × Family 1.36 → 1.15, Bungo 1.07 → 0.91) with one recipe and no retuning.
+Detail in `docs/V2_RESULTS.md`.
 
 ## How it works
 

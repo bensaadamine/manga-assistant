@@ -85,14 +85,12 @@ Each version changes **one** thing and produces **one** number.
 | **V1** done | + LoRA #1 (Spy × Family) | Does data → kohya → `.safetensors` → pipeline work end to end? | trained 9 Oct |
 | **V2** done | B3 vs B4 on the eval cases | **What does per-artist adaptation buy?** | style_gap 1.149 < 1.25, passed (`V2_RESULTS` §7) |
 | **V4** done | Magi character crops; dataset rebuilt | Does removing lettering stop pseudo-text? | 647 crops, used by LoRA v3 (`V2_RESULTS` §4) |
-| **V3** next | Flat-manga LoRA merged (`counterfeit-flat`) | Does a flatter base help, or does the artist LoRA already do it? | §2 decision rule |
-| **V5** | Artists 2 and 3 (Vagabond last) | **Does the method transfer?** | three artists, one recipe |
-| **V6** | Head inpainting | Clean neck seam? | last step, by decision |
+| **V3** in progress | Flat-manga LoRA merged (`counterfeit-flat`) | Does a flatter base help, or does the artist LoRA already do it? | §2 decision rule |
+| **V5** done | Artist 2 (Bungo Stray Dogs) | **Does the method transfer?** | style_gap −15%, same recipe (`V2_RESULTS` §8) |
 
-**Optional arm if V3 succeeds:** a shared "flat manga" LoRA across all three series, stacked
+**Optional arm if V3 succeeds:** a shared "flat manga" LoRA across both series, stacked
 beneath the artist LoRA (rank 8–16, weight 0.4–0.5) or merged. Ablation: *does a shared manga
-base help, or is per-artist enough?* Needs artists 2 and 3 preprocessed, which V5 requires
-anyway.
+base help, or is per-artist enough?* Both series are already preprocessed (V5).
 
 ---
 
@@ -101,8 +99,7 @@ anyway.
 1. Does a LoRA close the style gap to flat ink and screentone, or only narrow it?
 2. Does the clothed-silhouette requirement hold for loose clothing — capes, long hair?
 3. How many reference images does a new series need before the method transfers?
-4. Does head inpainting leave a clean neck seam?
-5. Does the style↔identity conflict appear in our pipeline, where identity comes from
+4. Does the style↔identity conflict appear in our pipeline, where identity comes from
    IP-Adapter rather than a second LoRA? Our architecture may sidestep it — the two signals
    enter at different places. Test at V3.
 

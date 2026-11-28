@@ -35,7 +35,7 @@ Breakdown against the target:
 panels are two-thirds white paper; ours are 7–15%. The LoRA mostly inflates `midtone` —
 it turns the image into grey mush — while `black_ratio` collapses to near zero.
 
-Raw rows live in `outputs/metrics.csv`, one per run, appended by `scripts/evaluate.py`.
+Raw rows live in `outputs/<series>/metrics.csv`, one per run, appended by `scripts/evaluate.py`.
 
 ## 2. What was ruled out
 
@@ -104,7 +104,7 @@ eye, a mouth, a hand. The ink metric does not filter these (85% pass), so it is 
 Root cause: crops were padded to 512 square around Magi's box, pulling in surroundings, and
 the JSON was not saved so nothing could be recut.
 
-**Second attempt:** `scripts/magi_crops.py`, six rules —
+**Second attempt:** six crop rules (now `src/manga/dataset/crops.py`) —
 
 | | Rule | Fixes |
 |---|---|---|
@@ -118,7 +118,7 @@ the JSON was not saved so nothing could be recut.
 It saves `magi.json` so thresholds can be retuned without re-running Magi. Expect 400–700
 clean crops. Below 300, add the third volume.
 
-> Shipped as `scripts/crops_from_magi.py` with rules 2 and 6 corrected: never fill a text
+> Shipped (now `src/manga/dataset/crops.py`) with rules 2 and 6 corrected: never fill a text
 > box with white (it punched holes through ~258 faces — erase only ink blobs fully inside
 > the box), and no square pad or centre crop (it cut heads and feet; kohya buckets handle
 > aspect). Result: 647 crops. Panel-filtering numbers for dataset v1: Appendix B.
@@ -128,8 +128,8 @@ clean crops. Below 300, add the third volume.
 | File | What |
 |---|---|
 | `src/manga/evaluate.py` | `ink_target()` computes the target profile from the held-out panels; `style_gap()` is the distance; `white_ratio` added; `pose_distance()` implemented with OpenPose (the `NotImplementedError` stub is gone); everything resized to 512² so panels and outputs are comparable |
-| `scripts/evaluate.py` | generates images **individually** (the grid from `run_poses.py` is not measurable), scores them, appends one row to `outputs/metrics.csv`. `--compare` prints the history |
-| `scripts/magi_crops.py` | the six crop rules above |
+| `scripts/evaluate.py` | generates images **individually** (the grid from `run_poses.py` is not measurable), scores them, appends one row to `outputs/<series>/metrics.csv`. `--compare` prints the history |
+| `src/manga/dataset/crops.py` | the six crop rules above |
 | `src/manga/pipeline.py` | `load_lora()` no longer calls `fuse_lora` — see §6; `set_lora_scale()` added |
 | `scripts/sweep.py` | `lora_scale` added as a sweepable parameter, with `--lora` |
 | `scripts/run_poses.py` | reads `cfg.characters[...]`; `--no-pose-text` ablation flag; `_nopose` output suffix |
@@ -220,3 +220,55 @@ Threshold sensitivity, if more panels are needed:
 
 WD14 audit of the 270 training panels: 45% still tagged `english text` — the residual
 lettering that motivated the Magi crops (§4).
+
+---
+
+## 8. Artist #2 — Bungo Stray Dogs, 29 October (local, n=6, 9 cases, 54 images per side)
+
+Same recipe as Spy × Family v3 (rank 32, alpha 32, lr 1e-4). Dataset from `prepare_series.py`:
+1084 panels ×2 + 2529 crops ×1 = 4697 images per epoch. 12000 steps, checkpoint every 1200.
+
+| | identity ↑ | style_gap ↓ | midtone | white | FID ↓ |
+|---|---|---|---|---|---|
+| B3 | **0.683** | 1.075 | 0.488 | 0.045 | 336.3 |
+| B4 step 3600 | 0.660 | 1.047 | 0.497 | 0.085 | **316.1** |
+| **B4 step 4800 = `bungo_style_v1`** | 0.657 | **0.914** | **0.396** | **0.282** | 323.3 |
+
+**The method transfers:** −15% style_gap with no retuning, the same gain as Spy × Family
+(1.356 → 1.149). Identity drops 4% here where it rose on Spy × Family — a limitation to state.
+
+**Checkpoint choice.** The 10-column grid (`outputs/bungo/compare_all_steps.png`) showed the LoRA stops
+changing after ~4800 steps: 12000 was ~2.5x too many, next artist ~5000. The grid (one seed) suggested
+3600; the metrics (54 images) chose 4800. Rule: the grid narrows to 2–3 candidates, the metrics pick.
+
+**Unchanged:** grey background on standing poses at every step — base model and prompt, not the LoRA.
+
+## 9. Dataset pipeline notes (26–27 Oct)
+
+- **Bubble erase** (`crops.erase_bubbles`, `configs/dataset.yaml`: `erase_bubbles`, `bubble_grow`,
+  `bubble_ring`): the white region under each Magi text box is whitened with its outline, only if it
+  stays within 1x the text box on each side; otherwise it is the panel background and is left alone.
+  60 of 125 smoke-test crops lost their bubbles. Bubbles open onto the panel border survive.
+- **Regression check:** on Spy × Family's Magi boxes the new pipeline reproduces all 647 crops of
+  dataset v2, 40/40 sampled pixel-identical.
+- **Magi runs in `.venv-magi`** (`requirements-magi.txt`): its remote code breaks on transformers 5,
+  and pinning transformers 4.x in the main env breaks diffusers.
+- **FID on Windows:** clean-fid needs `num_workers=0` (worker processes cannot be pickled).
+- Images removed by the tag filter go to `<dataset>_dropped/`, outside `train_data_dir`.
+
+## 10. V3 — flat base LoRA stacked under the artist LoRA, 6 Nov (Bungo, n=2, preliminary)
+
+Base LoRA `models/base_loras/animeoutlineV4_16.safetensors` at weight 0.3 / 0.5 / 0.8.
+n=2 → 18 images per side, so **no FID**; to be confirmed at n=6.
+
+| | identity ↑ | style_gap ↓ | white |
+|---|---|---|---|
+| B3 | 0.687 | 1.050 | 0.003 |
+| B3 + flat 0.3 / 0.5 / 0.8 | 0.703 / 0.705 / 0.708 | 0.615 / **0.610** / 0.621 | 0.70 / 0.78 / 0.79 |
+| B4 + flat 0.3 / 0.5 / 0.8 | 0.667 / 0.672 / 0.665 | 0.643 / 0.653 / 0.665 | 0.72 / 0.82 / 0.83 |
+| Bungo, held-out | — | 0 | — |
+
+**Reading so far:** the flat base closes most of the white gap (0.003 → ~0.7) and cuts style_gap
+by ~40%. On top of it, the artist LoRA no longer lowers style_gap (0.61 → 0.64–0.66).
+Open until n=6: is the ink profile now saturated, so the artist LoRA's contribution has to be
+shown in the image grids rather than in style_gap?

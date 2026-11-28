@@ -126,5 +126,4 @@ For a child, add: `a child about 7 years old, large head relative to body, short
 | eval | 10–22 Oct | 9 cases, 3 characters, measured — see `V2_RESULTS.md` | none |
 
 Prompt override history (bare `background` token in the negative caused the grey field):
-see `V2_RESULTS.md` and `configs/spyxfamily_eval.yaml`. Previous version of this file:
-`_to_delete/INPUTS_old_1022.md`.
+see `V2_RESULTS.md` and `configs/spyxfamily_eval.yaml`.

@@ -180,7 +180,7 @@ draws the body, the artist draws the head.
 are.** Each piece exists somewhere in the literature, but always paired with text or skeleton
 control, a single generic style, or multi-GPU training. Our contribution is a reproducible
 recipe that brings sketch control, reference identity and per-artist style together on one
-consumer GPU, validated across three visually different series. That is a defensible
+consumer GPU, validated on two visually different series. That is a defensible
 contribution for a course project and should be stated plainly rather than overclaimed.
 
 ---

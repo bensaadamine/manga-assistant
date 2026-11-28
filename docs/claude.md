@@ -18,7 +18,7 @@ An assistant for mangaka: the artist gives a **character reference** + a **rough
 the system draws that character in that pose, in that artist's style.
 
 Not a universal model — a **reproducible method for adapting the system to one artist**
-(one LoRA per series), proven on three visually different series.
+(one LoRA per series), proven on two visually different series.
 
 **Scope boundary:** the system draws the body, **the artist draws the head — face *and* hair**.
 The outline supplies head shape, size and orientation so the drawing lands correctly.
@@ -31,7 +31,7 @@ the laptop. Kaggle is the fallback when 8 GB VRAM is not enough.
 
 # PHASE 1 — POC: DONE, VERDICT **GO**
 
-Related work and evaluation plan in `claude/RELATED_WORK.md`.
+Related work and evaluation plan in `RELATED_WORK.md`.
 
 11 of 15 planned cases run, **all 11 passed first attempt**. Three characters, two kinds of
 reference, machine- and hand-drawn outlines. **Parameters tuned once on character 1
@@ -103,7 +103,6 @@ CN and CN_END tuned once on character 1 in the POC. IP_SCALE retuned 11 Oct on h
 ## Open limitations
 
 - Style is soft greyscale, not flat ink + screentone. **Excluded from the pass criterion** — the LoRA's job.
-- Head inpainting untested. Deferred by decision.
 - Backgrounds occasionally creep in despite negative prompts.
 
 ---
@@ -113,8 +112,7 @@ CN and CN_END tuned once on character 1 in the POC. IP_SCALE retuned 11 Oct on h
 ## Dataset — Spy × Family, built from bought volumes
 
 Manga109 was **dropped**: pre-2000 art, too far from the checkpoint, burned-in Japanese text.
-Vagabond (bought, scanned) turned out to be the same problem — it is kept as **artist #3**,
-replacing `RinToSiteSippuNoNaka`.
+Vagabond (bought, scanned) turned out to be the same problem and was set aside too.
 
 Artist #1 is **Spy × Family** (Tatsuya Endo): thin uniform digital line, flat screentone,
 anime-standard faces, rectangular panels, lots of full-body framing.
@@ -128,7 +126,7 @@ data/datasets/spyxfamily_holdout/         77 images                 (FID, never 
 ```
 
 Crops: Magi on Kaggle → `data/datasets/magi_v3.json` (355 pages, boxes only), then
-`scripts/crops_from_magi.py` rebuilds crops on CPU in ~2 min (letter-only text erase,
+`src/manga/dataset/crops.py` rebuilds crops on CPU in ~2 min (letter-only text erase,
 crops >10% text dropped), WD14 tags, then `no humans` / `close-up` / `eye focus` removed.
 
 Pipeline (26 Oct): **one command** — `python scripts/prepare_series.py --config <series>.yaml`,
@@ -159,12 +157,19 @@ Config in `configs/spyxfamily.yaml`; v1/v2/v3 story in `V2_RESULTS.md` Appendix 
   0.774 → 0.785, white_ratio 0.001 → 0.212 (Endo 0.672), FID 283 → 266. **LoRA helps; V2 passes.**
   **Visually still bad:** better than B3, not good — still grey and soft, not flat ink. Don't oversell.
   Detail in `V2_RESULTS.md` §7. Evaluation runs on Kaggle (Smart App Control blocks torch locally).
-- **Next:** close the white gap (0.21 vs 0.67), then artists 2 and 3.
+- **Next:** close the white gap (0.21 vs 0.67), then artist 2 (done 29 Oct, below).
 
 ```
 python scripts/compare_loras.py --config spyxfamily_eval.yaml --poses <files> \
     --loras none models/loras/spyxfamily/spyxfamily_style_v3.safetensors
 ```
+
+## Artist #2 — Bungo Stray Dogs (29 Oct)
+
+LoRA `models/loras/bungo/bungo_style_v1.safetensors` = step 4800. style_gap 1.075 → **0.914 (−15%)**,
+white 0.045 → 0.282, identity 0.683 → 0.657. Same gain as Spy × Family, no retuning: **the method
+transfers.** Next artist: ~5000 steps, not 12000; pick the checkpoint by metrics, not one-seed grids.
+Detail: `V2_RESULTS.md` §8–9.
 
 ## Phase 2 plan
 
@@ -173,8 +178,8 @@ A. Data card                 done
 B. Filtering + build_dataset done
 C. LoRA #1                   done
 D. B3 vs B4 on the eval cases   done 22 Oct — style_gap 1.36 → 1.15
-E. Artists 2 and 3             ← current
-F. Head inpainting            ← last step, by decision
+E. Artist 2 (Bungo)            done 29 Oct — style_gap 1.07 → 0.91
+V3 flat base                  ← current (V2_RESULTS §10)
 ```
 
 Eval cases live in `configs/spyxfamily_eval.yaml`. Each pose may
@@ -194,7 +199,7 @@ Prompts are identical for B3 and B4 so only the LoRA differs.
 
 Versioning: **git** code · **DVC** data + LoRA weights · **W&B** runs and metrics.
 
-## Evaluation (detail in `claude/RELATED_WORK.md`)
+## Evaluation (detail in `RELATED_WORK.md`)
 
 Baselines B0 prompt-only · B1 ControlNet only · B2 IP-Adapter only · **B3 = the POC** ·
 **B4 = B3 + LoRA**. B3 → B4 is the headline figure.
