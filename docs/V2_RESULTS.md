@@ -255,3 +255,34 @@ changing after ~4800 steps: 12000 was ~2.5x too many, next artist ~5000. The gri
   and pinning transformers 4.x in the main env breaks diffusers.
 - **FID on Windows:** clean-fid needs `num_workers=0` (worker processes cannot be pickled).
 - Images removed by the tag filter go to `<dataset>_dropped/`, outside `train_data_dir`.
+
+---
+
+## 10. Final measurements — 7 December (local RTX 5060, n=6, 9 cases, 54 images per side)
+
+One table, both series, every metric. Spy × Family re-run locally reproduces the Kaggle run of
+§7 (style_gap 1.152 vs 1.149, FID 263 vs 266). Bungo rows are §8's, re-scored for outline fidelity.
+
+| Series | | identity ↑ | style_gap ↓ | white | FID ↓ | outline_dist (px) ↓ | outline_cov ↑ |
+|---|---|---|---|---|---|---|---|
+| Spy × Family | B3 | 0.773 | 1.376 | 0.001 | 280.8 | **1.77** | 0.846 |
+| | **B4** (`spyxfamily_style_v3`) | **0.783** | **1.152** | **0.209** | **262.9** | 2.38 | 0.847 |
+| Bungo | B3 | 0.683 | 1.075 | 0.045 | 336.3 | 1.23 | 0.920 |
+| | **B4** (`bungo_style_v1`) | 0.657 | **0.914** | **0.282** | 323.3 | **1.05** | **0.923** |
+
+**What each metric measures**
+
+| Metric | Measures |
+|---|---|
+| identity | DINOv2 similarity, character reference vs output |
+| style_gap, white | distance to the artist's ink profile; share of white paper |
+| FID | distribution distance to the artist's held-out panels |
+| outline_dist / outline_cov | pose: pixels between input outline and output lines / share of the outline traced within 2 px |
+
+**Outline fidelity replaces OpenPose**, which found no keypoints on bare outlines (empty head
+oval). Sanity check on Bungo: 1.2 px against the right outline, 18 px against another pose's.
+
+**Reading.** On both series the LoRA lowers style_gap by ~15% and FID by 4–6%. Pose is held:
+the input outline is traced within ~1–2.4 px on 512×768. On Spy × Family the LoRA loosens the
+contour slightly (1.77 → 2.38 px, coverage unchanged) — the same pose-detail fade seen past
+epoch 6 in Appendix A.
