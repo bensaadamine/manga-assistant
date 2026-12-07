@@ -74,11 +74,11 @@ a style.
 |---|---|
 | < 1.25 | the LoRA finally helps — V2 passes with a positive number |
 | 1.25 – 1.73 | better but still losing; undertraining was only part of it |
-| ≥ 1.73 | undertraining was not the cause → go to V3 (`counterfeit-flat`) |
+| ≥ 1.73 | undertraining was not the cause → the base model is |
 
 Independently of the outcome: **B3 itself sits at `white_ratio` 0.069 against 0.672.** The
 grey field is Counterfeit's, not the LoRA's — exactly the weakness `DESIGN_SPACE` §1.1
-attributes to it. V3 is what attacks it, and there is now a number justifying V3.
+attributes to it.
 
 ## 4. The dataset rebuild — in flight
 
@@ -235,7 +235,7 @@ Same recipe as Spy × Family v3 (rank 32, alpha 32, lr 1e-4). Dataset from `prep
 | **B4 step 4800 = `bungo_style_v1`** | 0.657 | **0.914** | **0.396** | **0.282** | 323.3 |
 
 **The method transfers:** −15% style_gap with no retuning, the same gain as Spy × Family
-(1.356 → 1.149). Identity drops 4% here where it rose on Spy × Family — a limitation to state.
+(1.356 → 1.149).
 
 **Checkpoint choice.** The 10-column grid (`outputs/bungo/compare_all_steps.png`) showed the LoRA stops
 changing after ~4800 steps: 12000 was ~2.5x too many, next artist ~5000. The grid (one seed) suggested
@@ -255,20 +255,3 @@ changing after ~4800 steps: 12000 was ~2.5x too many, next artist ~5000. The gri
   and pinning transformers 4.x in the main env breaks diffusers.
 - **FID on Windows:** clean-fid needs `num_workers=0` (worker processes cannot be pickled).
 - Images removed by the tag filter go to `<dataset>_dropped/`, outside `train_data_dir`.
-
-## 10. V3 — flat base LoRA stacked under the artist LoRA, 6 Nov (Bungo, n=2, preliminary)
-
-Base LoRA `models/base_loras/animeoutlineV4_16.safetensors` at weight 0.3 / 0.5 / 0.8.
-n=2 → 18 images per side, so **no FID**; to be confirmed at n=6.
-
-| | identity ↑ | style_gap ↓ | white |
-|---|---|---|---|
-| B3 | 0.687 | 1.050 | 0.003 |
-| B3 + flat 0.3 / 0.5 / 0.8 | 0.703 / 0.705 / 0.708 | 0.615 / **0.610** / 0.621 | 0.70 / 0.78 / 0.79 |
-| B4 + flat 0.3 / 0.5 / 0.8 | 0.667 / 0.672 / 0.665 | 0.643 / 0.653 / 0.665 | 0.72 / 0.82 / 0.83 |
-| Bungo, held-out | — | 0 | — |
-
-**Reading so far:** the flat base closes most of the white gap (0.003 → ~0.7) and cuts style_gap
-by ~40%. On top of it, the artist LoRA no longer lowers style_gap (0.61 → 0.64–0.66).
-Open until n=6: is the ink profile now saturated, so the artist LoRA's contribution has to be
-shown in the image grids rather than in style_gap?

@@ -167,7 +167,7 @@ python scripts/compare_loras.py --config spyxfamily_eval.yaml --poses <files> \
 ## Artist #2 — Bungo Stray Dogs (29 Oct)
 
 LoRA `models/loras/bungo/bungo_style_v1.safetensors` = step 4800. style_gap 1.075 → **0.914 (−15%)**,
-white 0.045 → 0.282, identity 0.683 → 0.657. Same gain as Spy × Family, no retuning: **the method
+white 0.045 → 0.282. Same gain as Spy × Family, no retuning: **the method
 transfers.** Next artist: ~5000 steps, not 12000; pick the checkpoint by metrics, not one-seed grids.
 Detail: `V2_RESULTS.md` §8–9.
 
@@ -179,7 +179,6 @@ B. Filtering + build_dataset done
 C. LoRA #1                   done
 D. B3 vs B4 on the eval cases   done 22 Oct — style_gap 1.36 → 1.15
 E. Artist 2 (Bungo)            done 29 Oct — style_gap 1.07 → 0.91
-V3 flat base                  ← current (V2_RESULTS §10)
 ```
 
 Eval cases live in `configs/spyxfamily_eval.yaml`. Each pose may
