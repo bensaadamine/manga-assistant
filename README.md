@@ -151,7 +151,7 @@ and ink statistics that catch "looks like anime but is not actually inked."
 | What | Tool |
 |---|---|
 | code | git |
-| datasets, LoRA weights | DVC, Google Drive remote |
+| datasets, LoRA weights | DVC, local remote |
 | runs, metrics, sample grids | Weights & Biases |
 | which LoRA is served per series | `configs/registry.yaml` (git) |
 | tests on every push | GitHub Actions (`.github/workflows/ci.yml`) |
