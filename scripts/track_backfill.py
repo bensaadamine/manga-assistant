@@ -20,8 +20,6 @@ def main() -> None:
     for metrics in sorted(Path("outputs").glob("*/metrics.csv")):
         series = metrics.parent.name
         for rec in csv.DictReader(metrics.open(encoding="utf-8")):
-            if "base=" in rec.get("note", ""):      # dropped experiment
-                continue
             run_dir = metrics.parent / "eval" / rec["run_id"]
             per_case = images = None
             if (run_dir / "per_case.json").exists():

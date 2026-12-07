@@ -98,7 +98,7 @@ def load(cfg: Config, device: str = "cuda") -> Models:
 
 def _apply(models: Models) -> None:
     """Activate every loaded LoRA at its own scale. set_adapters replaces the active set,
-    so it must always receive all of them - setting only 'style' would silently drop 'base'."""
+    so it must always receive all of them."""
     if models.adapters:
         models.pipe.set_adapters(list(models.adapters), adapter_weights=list(models.adapters.values()))
 
@@ -106,8 +106,7 @@ def _apply(models: Models) -> None:
 def load_lora(models: Models, path: str, scale: float = 1.0, name: str = "style") -> None:
     """Attach a LoRA to the shared UNet and text encoder.
 
-    name="style" is the per-artist LoRA. name="base" is a shared flat-manga LoRA
-    stacked underneath it (DESIGN_SPACE V3); both stay active together.
+    name="style" is the per-artist LoRA.
 
     cn_pipe shares unet and text_encoder with pipe, so injecting here reaches both.
     We do NOT fuse: an active PEFT adapter applies its scale inside the layer's
