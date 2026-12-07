@@ -4,7 +4,8 @@ An assistant for mangaka. The artist supplies a **character reference** and a **
 pose outline**; the system draws that character in that pose, in that artist's style.
 
 Not a universal model. A **reproducible method for adapting the system to one artist**,
-proven on two visually different series (Spy × Family, Bungo Stray Dogs).
+proven on two visually different series (Spy × Family, Bungo Stray Dogs) with one recipe
+and no retuning.
 
 **Boundary:** the system draws the body, the artist draws the head — face *and* hair.
 The outline supplies head shape, size and orientation so the artist's drawing lands
@@ -12,17 +13,13 @@ in the right place.
 
 ---
 
-## Status
+## The problem
 
-The proof of concept is complete and **passed**: 11 of 15 planned cases
-run, all 11 passed on the first attempt, against a bar of ≥60% within three attempts. Parameters tuned once on character 1 transferred to
-characters 2 and 3 untouched.
+Off-the-shelf image models draw "anime", not *this artist*. Three things have to hold at
+once: the pose the artist sketched, the character's identity, and the artist's own line
+work and screentone. Each existing tool gives one of them; none gives all three.
 
-Phase 2 — per-artist LoRA — is done for two series: style_gap −15% on both
-(Spy × Family 1.36 → 1.15, Bungo 1.07 → 0.91) with one recipe and no retuning.
-Detail in `docs/V2_RESULTS.md`.
-
-## How it works
+## The method
 
 ```
    pose outline ───► ControlNet lineart ──┐
@@ -31,7 +28,7 @@ Detail in `docs/V2_RESULTS.md`.
                                            │
    character ref ──► IP-Adapter Plus ─────┘
 
-   per-artist LoRA ──► injected into the UNet's attention layers  (phase 2)
+   per-artist LoRA ──► injected into the UNet's attention layers
 ```
 
 | Component | Supplies | Trained by us |
@@ -41,6 +38,48 @@ Detail in `docs/V2_RESULTS.md`.
 | ControlNet lineart-anime | pose, from the outline | no |
 | IP-Adapter Plus | identity, from the reference | no |
 | **Style LoRA** | **one artist's line work and screentone** | **yes** |
+
+**Per artist, once:** manga volumes → panels → character crops (Magi) with lettering
+erased → WD14 tags → LoRA (rank 32, alpha 32, lr 1e-4, ~5000 steps). Checkpoints are
+narrowed on a side-by-side grid and picked by the metrics.
+
+## Results
+
+Proof of concept (no LoRA): 11 of 11 cases passed on the first attempt, against a bar of
+≥60% within three attempts; parameters tuned on one character transferred to two others.
+
+Per-artist LoRA — **B3** (ControlNet + IP-Adapter) vs **B4** (B3 + LoRA), 9 cases × 6 seeds
+= 54 images per side, 7 December:
+
+| Series | | style_gap ↓ | white paper | FID ↓ | outline_dist (px) ↓ |
+|---|---|---|---|---|---|
+| Spy × Family | B3 | 1.376 | 0.001 | 280.8 | 1.77 |
+| | **B4** | **1.152** | **0.209** | **262.9** | 2.38 |
+| Bungo Stray Dogs | B3 | 1.075 | 0.045 | 336.3 | 1.23 |
+| | **B4** | **0.914** | **0.282** | **323.3** | **1.05** |
+
+- **Style:** the LoRA cuts the gap to the artist's ink profile by ~15% on both series, and FID
+  against the artist's own held-out panels by 4–6%.
+- **Pose:** held — the output traces the input outline within ~1–2.4 px at 512×768.
+- **Transfer:** the same recipe, untouched, gives the same gain on a second artist.
+
+| Spy × Family | Bungo Stray Dogs |
+|---|---|
+| ![Spy x Family: outline, B3, B4](docs/grid_spyxfamily.png) | ![Bungo: outline, B3, B4](docs/grid_bungo.png) |
+
+Full tables and metric definitions: `docs/V2_RESULTS.md` §10.
+
+## Limitations
+
+- **Still greyer than the real page.** White paper reaches 0.21–0.28 against ~0.67 in the
+  artist's panels. B4 is closer to the artist than B3, not identical.
+- **Grey backgrounds on standing poses** at every checkpoint: this comes from the base model
+  and the prompt, not from the LoRA.
+- **On Spy × Family the LoRA loosens the contour slightly** (1.77 → 2.38 px).
+- **Occasional stray objects** (a stool, an extra shoe) that the outline does not contain.
+- **Small evaluation set:** 9 cases per series. FID is meaningful as B3 vs B4, not in
+  absolute terms.
+- **Two series.** The DVC remote is local, so weights are not shared outside this machine.
 
 ## Install
 
@@ -127,7 +166,7 @@ The three numbers that matter, frozen at the end of the POC:
 ```yaml
 cn_scale: 0.50   # outline strength
 cn_end:   0.70   # ControlNet steers only the first 70% of denoising steps
-ip_scale: 0.80   # reference strength
+ip_scale: 0.60   # reference strength (0.80 in the POC; lowered 11 Oct for seated poses)
 ```
 
 ## Evaluation
@@ -144,7 +183,9 @@ per-artist LoRA, on the same cases.
 | B4 | B3 + per-artist LoRA | the proposed system |
 
 `manga.evaluate` provides DINOv2 identity similarity, FID against held-out panels,
-and ink statistics that catch "looks like anime but is not actually inked."
+ink statistics that catch "looks like anime but is not actually inked", and outline
+fidelity (`outline_dist`: pixels between the input outline and the output's lines;
+OpenPose finds no keypoints on bare outlines, so it is not used).
 
 ## Versioning
 
@@ -152,7 +193,7 @@ and ink statistics that catch "looks like anime but is not actually inked."
 |---|---|
 | code | git |
 | datasets, LoRA weights | DVC, local remote |
-| runs, metrics, sample grids | Weights & Biases |
+| eval metrics + images | MLflow, local (`mlflow ui --backend-store-uri sqlite:///mlflow.db`); every `evaluate.py` run logs, `--no-track` to skip; `outputs/<series>/metrics.csv` stays the plain copy |
 | which LoRA is served per series | `configs/registry.yaml` (git) |
 | tests on every push | GitHub Actions (`.github/workflows/ci.yml`) |
 | serving environment | Docker (`Dockerfile`) |
