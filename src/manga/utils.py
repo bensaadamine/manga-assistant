@@ -30,6 +30,24 @@ def grid(images: Sequence[Image.Image], cols: int = 2) -> Image.Image:
     return canvas
 
 
+def add_headers(image: Image.Image, labels: Sequence[str], height: int = 64) -> Image.Image:
+    """A white band on top with one centred label per column (for slides)."""
+    from PIL import ImageDraw, ImageFont
+
+    w = image.width // len(labels)
+    out = Image.new("RGB", (image.width, image.height + height), "white")
+    out.paste(image, (0, height))
+    draw = ImageDraw.Draw(out)
+    try:
+        font = ImageFont.truetype("arial.ttf", height // 2)
+    except OSError:
+        font = ImageFont.load_default(size=height // 2)
+    for i, text in enumerate(labels):
+        tw = draw.textlength(text, font=font)
+        draw.text((i * w + (w - tw) / 2, height // 4), text, fill="black", font=font)
+    return out
+
+
 def save(image: Image.Image, path: str | Path) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

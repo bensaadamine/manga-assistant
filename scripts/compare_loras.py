@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from manga import generate, pipeline, prompts, sketches
 from manga.config import load
-from manga.utils import grid, save
+from manga.utils import add_headers, grid, save
 
 
 def main() -> None:
@@ -29,6 +29,8 @@ def main() -> None:
                     help="shared flat-manga LoRA kept active under every column (DESIGN_SPACE V3)")
     ap.add_argument("--base-lora-scale", type=float, default=0.5)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--labels", nargs="+", default=None,
+                    help="column titles, outline first, e.g. Outline \"B3 (no LoRA)\" \"B4 (LoRA)\"")
     args = ap.parse_args()
 
     cfg = load(args.config)
@@ -67,7 +69,10 @@ def main() -> None:
     for i, j in enumerate(jobs):
         tiles += [j["control"]] + cols[i]
     out = Path(args.out or Path(cfg.paths.results) / "compare_loras.png")
-    save(grid(tiles, cols=len(args.loras) + 1), out)
+    img = grid(tiles, cols=len(args.loras) + 1)
+    if args.labels:
+        img = add_headers(img, args.labels)
+    save(img, out)
     print("columns: outline |", " | ".join(Path(l).stem for l in args.loras))
     print("saved ->", out)
 
