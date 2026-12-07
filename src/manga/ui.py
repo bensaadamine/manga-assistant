@@ -127,7 +127,7 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
                 steps = gr.Number(12000, precision=0, label="Total steps")
                 every = gr.Number(1200, precision=0, label="Save a checkpoint every")
                 sd_scripts = gr.Textbox(str((root.parent / "sd-scripts")), label="sd-scripts folder")
-                use_wandb = gr.Checkbox(True, label="Log to W&B")
+                use_wandb = gr.Checkbox(False, label="Log to W&B")
             with gr.Row():
                 train_btn = gr.Button("Train LoRA", variant="primary")
                 stop2 = gr.Button("Stop job", variant="stop")

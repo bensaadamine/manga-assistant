@@ -196,14 +196,14 @@ Prompts are identical for B3 and B4 so only the LoRA differs.
 | 5 | FastAPI serving, loads LoRA from registry | done (5 Nov): `scripts/serve.py`, registry = `configs/registry.yaml` |
 | + | Web UI (Gradio, `/ui`): volumes -> dataset -> train -> draw | done (5 Nov), see README "The app" |
 
-Versioning: **git** code · **DVC** data + LoRA weights · **W&B** runs and metrics.
+Versioning: **git** code · **DVC** data + LoRA weights · **MLflow** eval runs and metrics (local).
 
 ## Evaluation (detail in `RELATED_WORK.md`)
 
 Baselines B0 prompt-only · B1 ControlNet only · B2 IP-Adapter only · **B3 = the POC** ·
 **B4 = B3 + LoRA**. B3 → B4 is the headline figure.
 Metrics: DINOv2 identity similarity · FID vs the 77 held-out panels · ink statistics ·
-OpenPose keypoint distance · retouch time.
+outline fidelity (`outline_dist`, `outline_cov`) · retouch time.
 
 ## Parameter cheat sheet
 

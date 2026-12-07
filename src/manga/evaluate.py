@@ -54,7 +54,9 @@ def style_fid(generated_dir: str | Path, heldout_dir: str | Path) -> float:
     """
     from cleanfid import fid
 
-    return fid.compute_fid(str(generated_dir), str(heldout_dir), mode="clean")
+    # num_workers=0: on Windows, worker processes cannot pickle clean-fid's resizer
+    return fid.compute_fid(str(generated_dir), str(heldout_dir), mode="clean",
+                           num_workers=0)
 
 
 INK_KEYS = ("black_ratio", "midtone_ratio", "edge_density", "white_ratio")
@@ -113,6 +115,35 @@ def style_gap(stats: dict[str, float], target: dict[str, float]) -> float:
     return float(
         np.mean([abs(stats[k] - target[k]) / max(target[k], 1e-6) for k in INK_KEYS])
     )
+
+
+# ---------------------------------------------------------------- outline fidelity
+
+
+def outline_fidelity(outline: Image.Image, generated: Image.Image,
+                     tol: int = 2) -> tuple[float, float]:
+    """How closely the output follows the input outline - the pose metric that works.
+
+    OpenPose finds no keypoints on our outlines (empty head oval, contour only), so it
+    cannot compare anything. This compares the drawing directly: for every outline
+    pixel, the distance to the nearest edge in the generated image.
+
+    Sanity check (Bungo, 54 images): right outline 1.2 px, a different pose's outline 18 px.
+
+    Returns (outline_dist, outline_cov):
+      outline_dist - mean distance in pixels at 512x768. Lower is better.
+      outline_cov  - share of outline pixels with a generated edge within `tol` px. Higher is better.
+    """
+    import cv2
+
+    line = np.asarray(outline.convert("L").resize(generated.size)) > 127   # white lines on black
+    if not line.any():
+        return float("nan"), float("nan")
+    gray = np.asarray(generated.convert("L"))
+    edges = cv2.Canny(gray, 100, 200) > 0
+    dist = cv2.distanceTransform((~edges).astype(np.uint8), cv2.DIST_L2, 5)
+    d = dist[line]
+    return float(d.mean()), float((d <= tol).mean())
 
 
 # ---------------------------------------------------------------- pose

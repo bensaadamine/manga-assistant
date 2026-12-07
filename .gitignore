@@ -25,6 +25,7 @@ models/**
 # experiment tracking
 wandb/
 mlruns/
+mlflow.db
 
 .DS_Store
 .env

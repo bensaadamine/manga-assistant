@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import numpy as np
 from PIL import Image
 
-from manga import evaluate, generate, pipeline, prompts, sketches
+from manga import evaluate, generate, pipeline, prompts, sketches, tracking
 from manga.config import load
 
 METRICS = Path("outputs/metrics.csv")   # replaced per series in main()
@@ -41,6 +41,7 @@ FIELDS = [
     "run_id", "timestamp", "baseline", "lora", "lora_scale", "seed", "n", "cases",
     "identity", "style_gap", "black_ratio", "midtone_ratio", "edge_density",
     "white_ratio", "pose_dist", "pose_kps", "fid", "note",
+    "outline_dist", "outline_cov",      # appended last so older metrics.csv files stay aligned
 ]
 
 
@@ -81,9 +82,11 @@ def main() -> None:
                     help="one run per value, e.g. 0.3 0.5 0.8")
     ap.add_argument("--n", type=int, default=2)
     ap.add_argument("--holdout", default=None, help="default: <paths.datasets>/<id>_holdout")
-    ap.add_argument("--pose", action="store_true", help="also run OpenPose (slow, noisy)")
+    ap.add_argument("--pose", action="store_true",
+                    help="also run OpenPose (finds no keypoints on our outlines; outline_cov is the pose metric)")
     ap.add_argument("--note", default="", help="free text stored with the row")
     ap.add_argument("--compare", action="store_true", help="print the log and exit")
+    ap.add_argument("--no-track", action="store_true", help="metrics.csv only, no MLflow run")
     args = ap.parse_args()
 
     global METRICS
@@ -130,7 +133,7 @@ def run_one(cfg, models, args, scorer, target, holdout, tag, base_scale) -> None
     rows = generate_all(cfg, models, args, out_dir)
 
     print(f"[{run_id}] scoring")
-    ident, gaps, inks, poses, kps = [], [], [], [], []
+    ident, gaps, inks, poses, kps, odist, ocov = [], [], [], [], [], [], []
     per_case = []
     for r in rows:
         stats = evaluate.ink_statistics(r["image"])
@@ -139,6 +142,11 @@ def run_one(cfg, models, args, scorer, target, holdout, tag, base_scale) -> None
         if r["reference"] is not None:
             row["identity"] = scorer.score(r["reference"], r["image"])
             ident.append(row["identity"])
+        od, oc = evaluate.outline_fidelity(r["control"], r["image"])
+        row["outline_dist"], row["outline_cov"] = od, oc
+        if od == od:            # not NaN
+            odist.append(od)
+            ocov.append(oc)
         if args.pose:
             d, k = evaluate.pose_distance(r["control"], r["image"])
             row["pose_dist"], row["pose_kps"] = d, k
@@ -180,15 +188,23 @@ def run_one(cfg, models, args, scorer, target, holdout, tag, base_scale) -> None
         "pose_kps": round(float(np.mean(kps)), 1) if kps else "",
         "fid": round(fid, 2) if fid != "" else "",
         "note": note,
+        "outline_dist": round(float(np.mean(odist)), 2) if odist else "",
+        "outline_cov": round(float(np.mean(ocov)), 4) if ocov else "",
     }
 
     (out_dir / "per_case.json").write_text(
         json.dumps({"target": target, "cases": per_case}, indent=2), encoding="utf-8")
     append(record)
+    if not args.no_track:
+        g = cfg.generation
+        tracking.log_eval(record, series=cfg.character.id,
+                          config={k: g[k] for k in ("seed", "cn_scale", "cn_end", "ip_scale")
+                                  if k in g},
+                          per_case=per_case, images=[r["path"] for r in rows])
 
     print()
     for k in ("identity", "style_gap", "black_ratio", "midtone_ratio",
-              "edge_density", "white_ratio", "pose_dist", "fid"):
+              "edge_density", "white_ratio", "outline_dist", "outline_cov", "pose_dist", "fid"):
         if record[k] != "":
             print(f"  {k:14} {record[k]}")
     if note:
@@ -213,7 +229,7 @@ def print_log() -> None:
         return
     rows = list(csv.DictReader(METRICS.open(encoding="utf-8")))
     cols = ["run_id", "baseline", "lora_scale", "identity", "style_gap",
-            "midtone_ratio", "white_ratio", "fid"]
+            "midtone_ratio", "white_ratio", "outline_cov", "fid"]
     width = {c: max(len(c), *(len(str(r.get(c, ""))) for r in rows)) for c in cols}
     print("\n" + "  ".join(c.ljust(width[c]) for c in cols))
     print("  ".join("-" * width[c] for c in cols))
@@ -221,6 +237,7 @@ def print_log() -> None:
         print("  ".join(str(r.get(c, "")).ljust(width[c]) for c in cols))
     print("\nstyle_gap: distance to the artist's held-out ink profile. Lower is better.")
     print("identity:  DINOv2 cosine, reference vs output. Higher is better.")
+    print("outline_cov: share of the input outline traced by the output (2 px). Higher is better.")
 
 
 if __name__ == "__main__":

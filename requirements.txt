@@ -21,7 +21,8 @@ clean-fid>=0.1.35
 scipy>=1.11
 
 # experiment tracking
-wandb>=0.17
+mlflow>=2.14
+wandb>=0.17                   # optional: kohya training curves (--wandb)
 
 # app: web UI + REST API (scripts/serve.py)
 gradio>=5.0
