@@ -1,0 +1,34 @@
+# Series 'vagabond' - created by the app on upload.
+extends: dataset.yaml
+
+series:
+  name: vagabond
+  trigger: vgbstyle
+  volumes:
+    - {id: v1, pdf: "data/volumes/vagabond/v1.pdf"}  # Vagabond Volume 1 (Eng).pdf
+
+dataset:
+  pages:
+    head_drop: 17          # pages skipped at the start of each volume (cover, colour plates)
+    tail_drop: 5          # pages skipped at the end (afterword, ads)
+
+paths:
+  pages: data/pages/vagabond
+  dataset: data/datasets/vagabond
+
+# Same recipe as bungo v1. max_train_steps / save_every_steps are overridden from
+# the app (Train tab) to ~2.5 epochs of whatever dataset prepare_series builds.
+lora:
+  rank: 32
+  alpha: 32
+  learning_rate: 1.0e-4
+  text_encoder_lr: 5.0e-5
+  lr_scheduler: cosine_with_restarts
+  warmup_steps: 100
+  max_train_steps: 12000
+  save_every_steps: 1200
+  batch_size: 1
+  resolution: 512
+  max_bucket_reso: 1024
+  optimizer: AdamW8bit
+  attention: sdpa
