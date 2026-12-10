@@ -25,6 +25,114 @@ from .service import ModelService
 STAGES = ["(resume)", "pages", "panels", "magi", "crops", "tag", "filter"]
 NO_LORA = "none (B3 baseline)"
 
+# ------------------------------------------------------------------ look
+# Presentation theme. Only appearance lives here: nothing below changes what a
+# component does, only how it is drawn.
+INK, PAPER, PAPER_2 = "#16171B", "#F7F4EC", "#ECE6D8"
+RED, RED_SOFT, TEXT, BORDER = "#C8102E", "#FF6B7D", "#4A4A52", "#D3CCBC"
+
+_LOOK = dict(
+    body_background_fill=PAPER, body_text_color=TEXT, body_text_color_subdued=TEXT,
+    background_fill_primary=PAPER, background_fill_secondary=PAPER_2,
+    block_background_fill=PAPER, block_border_color=BORDER, block_border_width="2px",
+    block_radius="16px", container_radius="16px", block_shadow="none",
+    block_label_background_fill=PAPER, block_label_text_color=TEXT,
+    block_label_border_color=BORDER, block_title_text_color=TEXT, block_info_text_color=TEXT,
+    border_color_primary=BORDER, border_color_accent=RED,
+    color_accent=RED, color_accent_soft=PAPER_2, link_text_color=RED,
+    link_text_color_hover=INK, loader_color=RED, shadow_drop="none", shadow_drop_lg="none",
+    panel_background_fill=PAPER, panel_border_color=BORDER, panel_border_width="2px",
+    input_background_fill=PAPER, input_border_color=BORDER, input_border_width="2px",
+    input_border_color_focus=RED, input_shadow_focus=f"0 0 0 3px {RED}33",
+    input_placeholder_color="#8A8790", slider_color=RED,
+    checkbox_background_color_selected=RED, checkbox_border_color_selected=RED,
+    checkbox_border_color_focus=RED, table_border_color=BORDER,
+    # radio / checkbox chips default to the secondary-button fill, i.e. ink: keep them paper
+    checkbox_label_background_fill=PAPER, checkbox_label_background_fill_hover=PAPER_2,
+    checkbox_label_background_fill_selected=PAPER_2, checkbox_label_border_color=BORDER,
+    checkbox_label_border_color_selected=RED, checkbox_label_text_color=TEXT,
+    checkbox_label_text_color_selected=INK,
+    code_background_fill=PAPER_2, stat_background_fill=RED, accordion_text_color=TEXT,
+    button_large_radius="999px", button_medium_radius="999px", button_small_radius="999px",
+    button_large_text_weight="600", button_medium_text_weight="600",
+    button_small_text_weight="600",
+    button_primary_background_fill=RED, button_primary_background_fill_hover="#A50D26",
+    button_primary_text_color=PAPER, button_primary_border_color=RED,
+    button_primary_border_color_hover="#A50D26", button_primary_shadow="none",
+    button_secondary_background_fill=INK, button_secondary_background_fill_hover="#2C2D33",
+    button_secondary_text_color=PAPER, button_secondary_text_color_hover=PAPER,
+    button_secondary_border_color=INK, button_secondary_border_color_hover="#2C2D33",
+    button_secondary_shadow="none",
+    button_cancel_background_fill=PAPER, button_cancel_background_fill_hover=PAPER_2,
+    button_cancel_text_color=RED, button_cancel_border_color=RED,
+)
+
+
+def _theme() -> gr.themes.Base:
+    """Same colours in light and dark mode: the app is always paper and ink."""
+    t = gr.themes.Base(
+        font=[gr.themes.GoogleFont("Inter", weights=(400, 600)), "system-ui", "sans-serif"],
+        font_mono=["ui-monospace", "Consolas", "monospace"],
+    )
+    # Only set what this Gradio version knows, so a renamed variable is skipped, not fatal.
+    look = {k: v for k, v in _LOOK.items() if hasattr(t, k)}
+    look |= {f"{k}_dark": v for k, v in look.items() if hasattr(t, f"{k}_dark")}
+    return t.set(**look)
+
+
+HEAD = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
+        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
+        'family=Oswald:wght@600;700&display=swap">')
+
+CSS = f"""
+.gradio-container {{ background: {PAPER} !important; }}
+#dl-header {{ background: {INK}; border-radius: 16px; padding: 28px 32px 26px;
+              border: none !important; }}
+#dl-header .dl-eyebrow {{ color: {RED_SOFT}; font: 600 12px/1 Inter, sans-serif;
+                          letter-spacing: 4px; text-transform: uppercase; margin: 0 0 10px; }}
+#dl-header .dl-title {{ color: {PAPER}; font: 700 44px/1 Oswald, Inter, sans-serif;
+                        letter-spacing: 1px; text-transform: uppercase; margin: 0; }}
+#dl-header .dl-sub {{ color: #BDB8AC; font: 400 16px/1.4 Inter, sans-serif; margin: 10px 0 0; }}
+.prose h1, .prose h2, .prose h3, .prose h4 {{ font-family: Oswald, Inter, sans-serif;
+    font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: {INK}; }}
+button[role="tab"] {{ font-family: Oswald, Inter, sans-serif !important; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 1px; font-size: 15px; color: {TEXT} !important; }}
+button[role="tab"][aria-selected="true"], button[role="tab"].selected {{
+    color: {RED} !important; border-color: {RED} !important; }}
+button[role="tab"][aria-selected="true"]::after, button[role="tab"].selected::after {{
+    background: {RED} !important; height: 3px !important; }}
+.block.dl-status {{ background: {PAPER_2} !important; border: none !important;
+                   border-radius: 12px; padding: 10px 14px !important; }}
+.block.dl-status:has(span.md:empty) {{ display: none; }}  /* no empty bar before a message */
+.dl-status p {{ font: 400 15px/1.5 Inter, sans-serif; color: {TEXT}; margin: 0; }}
+.dl-log textarea {{ font-family: ui-monospace, Consolas, monospace !important; font-size: 13px;
+    background: {PAPER_2} !important; }}
+/* gallery thumbnails inherit the button radius (999px): square them off again */
+.dl-gallery button, .dl-gallery .thumbnail-item, .dl-gallery img {{ border-radius: 8px !important; }}
+.dl-gallery, .dl-gallery .grid-wrap, .dl-gallery .image-container,
+.dl-gallery .image-frame, .dl-gallery .upload-container {{ background: {PAPER_2} !important; }}
+"""
+
+
+# Gradio 5 takes the look on gr.Blocks. Gradio 6 ignores it there and resets it when
+# the app is mounted under /ui, so api.py hands it to gr.mount_gradio_app instead.
+GRADIO_6 = int(gr.__version__.split(".")[0]) >= 6
+
+
+def style() -> dict:
+    return dict(theme=_theme(), css=CSS, head=HEAD)
+
+
+def mount_kwargs() -> dict:
+    """Extra gr.mount_gradio_app arguments: the look on Gradio 6, nothing on Gradio 5."""
+    return style() if GRADIO_6 else {}
+
+
+def _header() -> str:
+    return ('<div class="dl-eyebrow">AI assistant for mangaka</div>'
+            '<h1 class="dl-title">Doppelinker</h1>'
+            '<p class="dl-sub">Meet your inking double.</p>')
+
 
 def _report(name: str, root: Path) -> dict:
     info = registry.series(root).get(name)
@@ -81,14 +189,14 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
         return header(), log, log
 
     # ---------------------------------------------------------------- tabs
-    with gr.Blocks(title="Manga Panel Assistant") as demo:
-        gr.Markdown("# Manga Panel Assistant\nOne artist's volumes in, that artist's style out.")
+    with gr.Blocks(title="Doppelinker", **({} if GRADIO_6 else style())) as demo:
+        gr.HTML(_header(), elem_id="dl-header")
         with gr.Row():
             names = series_names()
             series_dd = gr.Dropdown(names, value=names[0] if names else None,
                                     label="Series", scale=3)
             refresh_btn = gr.Button("↻ Refresh", scale=0)
-        status_md = gr.Markdown(header())
+        status_md = gr.Markdown(header(), elem_classes=["dl-status"])
 
         # 1 ------------------------------------------------------- volumes
         with gr.Tab("1 · Volumes"):
@@ -104,7 +212,7 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
                                       info="afterword, ads")
             vols = gr.File(file_count="multiple", file_types=[".pdf", ".zip"], label="Volumes")
             create_btn = gr.Button("Create series", variant="primary")
-            create_msg = gr.Markdown()
+            create_msg = gr.Markdown(elem_classes=["dl-status"])
 
         # 2 ------------------------------------------------------- dataset
         with gr.Tab("2 · Dataset"):
@@ -116,7 +224,8 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
             with gr.Row():
                 prep_btn = gr.Button("Build dataset", variant="primary")
                 stop1 = gr.Button("Stop job", variant="stop")
-            log1 = gr.Textbox(label="Log", lines=18, max_lines=18, autoscroll=True)
+            log1 = gr.Textbox(label="Log", lines=18, max_lines=18, autoscroll=True,
+                              elem_classes=["dl-log"])
             report = gr.JSON(label="Dataset report")
 
         # 3 --------------------------------------------------------- train
@@ -127,12 +236,13 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
                 steps = gr.Number(12000, precision=0, label="Total steps")
                 every = gr.Number(1200, precision=0, label="Save a checkpoint every")
                 sd_scripts = gr.Textbox(str((root.parent / "sd-scripts")), label="sd-scripts folder")
-                use_wandb = gr.Checkbox(False, label="Log to W&B")
+                use_mlflow = gr.Checkbox(True, label="Log to MLflow")
             with gr.Row():
                 train_btn = gr.Button("Train LoRA", variant="primary")
                 stop2 = gr.Button("Stop job", variant="stop")
                 dvc_btn = gr.Button("Version dataset + LoRAs with DVC")
-            log2 = gr.Textbox(label="Log", lines=18, max_lines=18, autoscroll=True)
+            log2 = gr.Textbox(label="Log", lines=18, max_lines=18, autoscroll=True,
+                              elem_classes=["dl-log"])
 
         # 4 ---------------------------------------------------------- draw
         with gr.Tab("4 · Draw"):
@@ -141,23 +251,25 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
             with gr.Row():
                 with gr.Column():
                     ref_img = gr.Image(type="filepath", label="Character reference",
-                                       sources=["upload", "clipboard"], height=300)
+                                       sources=["upload", "clipboard"], height=300,
+                                       elem_classes=["dl-gallery"])
                     ref_gal = gr.Gallery(label=f"Saved references (last {lib_max})",
                                          columns=6, height=160, allow_preview=False,
-                                         object_fit="contain")
+                                         object_fit="contain", elem_classes=["dl-gallery"])
                     clean_ref = gr.Checkbox(True, label="Whiten background + greyscale the reference")
                 with gr.Column():
                     out_img = gr.Image(type="filepath", label="Pose outline",
-                                       sources=["upload", "clipboard"], height=300)
+                                       sources=["upload", "clipboard"], height=300,
+                                       elem_classes=["dl-gallery"])
                     out_gal = gr.Gallery(label=f"Saved outlines (last {lib_max})",
                                          columns=6, height=160, allow_preview=False,
-                                         object_fit="contain")
+                                         object_fit="contain", elem_classes=["dl-gallery"])
                     kind = gr.Radio(["digital", "photo"], value="digital",
                                     label="Outline is", info="photo = phone picture of a paper sketch")
             with gr.Row():
                 ckpt = gr.Dropdown([NO_LORA], value=NO_LORA, label="LoRA checkpoint", scale=3)
                 lora_scale = gr.Slider(0, 1.5, 1.0, step=0.05, label="LoRA strength")
-            promoted_md = gr.Markdown()
+            promoted_md = gr.Markdown(elem_classes=["dl-status"])
             description = gr.Textbox(label="Character (clothes, body - not the head)",
                                      placeholder="1boy, solo, white collared shirt, black necktie, "
                                                  "suspenders, black trousers, black boots")
@@ -175,7 +287,8 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
                 draw_btn = gr.Button("Draw", variant="primary")
                 cmp_btn = gr.Button("Compare all checkpoints (1 image each)")
                 promote_btn = gr.Button("Promote this checkpoint")
-            result = gr.Gallery(label="Result", columns=4, height=520, object_fit="contain")
+            result = gr.Gallery(label="Result", columns=4, height=520, object_fit="contain",
+                                elem_classes=["dl-gallery"])
             record = gr.JSON(label="Run record (saved next to each image)")
 
         # ---------------------------------------------------------- events
@@ -211,7 +324,7 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
                 raise gr.Error(f"train_network.py not found in {sd}")
             cmd = [sys.executable, "scripts/train_lora.py", "--config", config_of(name),
                    "--scripts", sd, "--steps", int(st), "--save-every", int(ev)]
-            return start_job(f"train_{name}", cmd + (["--wandb"] if wb else []))
+            return start_job(f"train_{name}", cmd + (["--mlflow"] if wb else []))
 
         def version(name):
             return start_job(f"dvc_{name}", [sys.executable, "scripts/dvc_version.py",
@@ -273,7 +386,7 @@ def build(service: ModelService, jobs: JobRunner, root: Path = ROOT) -> gr.Block
         create_btn.click(create, [new_name, new_trigger, head_drop, tail_drop, vols],
                          [series_dd, create_msg])
         prep_btn.click(prepare, [series_dd, limit, redo], status_md)
-        train_btn.click(train, [series_dd, steps, every, sd_scripts, use_wandb], status_md)
+        train_btn.click(train, [series_dd, steps, every, sd_scripts, use_mlflow], status_md)
         dvc_btn.click(version, series_dd, status_md)
         stop1.click(stop, None, status_md)
         stop2.click(stop, None, status_md)

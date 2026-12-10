@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from .config import load
@@ -32,8 +33,7 @@ def series_of(cfg):
     return cfg.artist.series, cfg.artist.trigger_word
 
 
-def build_command(cfg, data_dir: Path, scripts_dir: Path, out_dir: Path,
-                  wandb: bool = False) -> list[str]:
+def build_command(cfg, data_dir: Path, scripts_dir: Path, out_dir: Path) -> list[str]:
     lora = cfg.lora
     name, trigger = series_of(cfg)
     cmd = [
@@ -80,9 +80,6 @@ def build_command(cfg, data_dir: Path, scripts_dir: Path, out_dir: Path,
     ]
     # RTX 50 (Blackwell, sm_120) has no xformers wheels; sdpa is the way in.
     cmd.append("--sdpa" if lora.attention == "sdpa" else "--xformers")
-    if wandb:
-        cmd += ["--log_with", "wandb",
-                "--wandb_run_name", f"{name}_r{lora.rank}_lr{lora.learning_rate}"]
     return cmd
 
 
@@ -93,7 +90,8 @@ def main() -> None:
                     help="train_data_dir; defaults to the config's dataset path")
     ap.add_argument("--scripts", type=Path, default=Path("./sd-scripts"))
     ap.add_argument("--out", type=Path, default=None)
-    ap.add_argument("--wandb", action="store_true")
+    ap.add_argument("--mlflow", action="store_true",
+                    help="log settings + loss curve to MLflow after training (src/manga/tracking.py)")
     ap.add_argument("--steps", type=int, default=None,
                     help="override lora.max_train_steps (the app sets it from the dataset size)")
     ap.add_argument("--save-every", type=int, default=None,
@@ -121,13 +119,24 @@ def main() -> None:
     print(f"{name}: {n} images in {concepts[0]}, trigger '{trigger}'")
 
     out.mkdir(parents=True, exist_ok=True)
-    cmd = build_command(cfg, data, args.scripts, out, wandb=args.wandb)
+    cmd = build_command(cfg, data, args.scripts, out)
     print(" ".join(cmd))
     if not args.dry_run:
         if not (args.scripts / "train_network.py").exists():
             raise SystemExit(f"{args.scripts}/train_network.py not found — "
                              f"git clone https://github.com/kohya-ss/sd-scripts")
+        started = time.time()
         subprocess.run(cmd, check=True)
+        if args.mlflow:
+            from . import tracking
+            lora = cfg.lora
+            tracking.log_training(
+                name, {"config": Path(args.config).name, "trigger": trigger,
+                       "base_model": cfg.model.checkpoint, "dataset": str(data),
+                       "images": n, **{k: lora[k] for k in lora}},
+                out / "logs",
+                sorted(p for p in out.glob("*.safetensors") if p.stat().st_mtime >= started),
+                started)
 
 
 if __name__ == "__main__":

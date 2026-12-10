@@ -107,5 +107,6 @@ def create_app(service: ModelService | None = None, jobs: JobRunner | None = Non
         from . import ui
         app = gr.mount_gradio_app(app, ui.build(service, jobs, root), path="/ui",
                                   allowed_paths=[str(root / "data" / "library"),
-                                                 str(root / "outputs")])
+                                                 str(root / "outputs")],
+                                  **ui.mount_kwargs())
     return app

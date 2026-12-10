@@ -49,3 +49,54 @@ def log_eval(record: dict, series: str, config: dict,
         for p in images or []:
             mlflow.log_artifact(str(p), artifact_path="images")
     print(f"mlflow -> run {run.info.run_id} (mlflow ui --backend-store-uri {URI})")
+
+
+def log_training(series: str, params: dict, logdir: Path, checkpoints: list[Path],
+                 started: float) -> None:
+    """One MLflow run per LoRA training: its settings, the loss curve, the checkpoints.
+
+    kohya writes TensorBoard event files under <out>/logs; only those written by
+    this run (newer than `started`) are read. Weights are NOT uploaded: they are
+    DVC's job. Their names go in as a tag so the run points at them.
+    """
+    try:
+        import mlflow
+        from mlflow.entities import Metric
+    except ImportError:
+        print("mlflow not installed -> skipped (pip install mlflow)")
+        return
+    mlflow.set_tracking_uri(URI)
+    mlflow.set_experiment(EXPERIMENT)
+    from datetime import datetime
+    with mlflow.start_run(run_name=f"train_{series}_{datetime.now():%m%d_%H%M}") as run:
+        mlflow.set_tags({"series": series, "kind": "train",
+                         "checkpoints": ", ".join(p.name for p in checkpoints)})
+        mlflow.log_params(params)
+        metrics = _tensorboard_scalars(Path(logdir), started)
+        client = mlflow.tracking.MlflowClient()
+        batch = [Metric(tag.replace("/", "_"), v, ts, step)
+                 for tag, rows in metrics.items() for step, v, ts in rows]
+        for i in range(0, len(batch), 1000):          # log_batch caps at 1000 metrics
+            client.log_batch(run.info.run_id, metrics=batch[i:i + 1000])
+        if not metrics:
+            print("mlflow: no kohya TensorBoard logs found -> params only")
+    print(f"mlflow -> training run {run.info.run_id} (mlflow ui --backend-store-uri {URI})")
+
+
+def _tensorboard_scalars(logdir: Path, started: float) -> dict[str, list[tuple]]:
+    """{tag: [(step, value, timestamp_ms), ...]} from event files newer than `started`."""
+    try:
+        from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+    except ImportError:
+        print("tensorboard not installed -> loss curve not logged")
+        return {}
+    out: dict[str, list[tuple]] = {}
+    for f in logdir.rglob("events.out.tfevents.*"):
+        if f.stat().st_mtime < started:
+            continue
+        acc = EventAccumulator(str(f), size_guidance={"scalars": 0})   # 0 = keep every step
+        acc.Reload()
+        for tag in acc.Tags().get("scalars", []):
+            out.setdefault(tag, []).extend(
+                (e.step, float(e.value), int(e.wall_time * 1000)) for e in acc.Scalars(tag))
+    return out
